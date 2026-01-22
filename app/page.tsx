@@ -8,6 +8,7 @@ import AudioUploader from '@/components/AudioUploader';
 import ComparisonView from '@/components/ComparisonView';
 import HistoryPanel from '@/components/HistoryPanel';
 import VocabularyPanel from '@/components/VocabularyPanel';
+import ConfusingWordsPanel from '@/components/ConfusingWordsPanel';
 import { Recording, ErrorItem } from '@/lib/types';
 import { saveRecording } from '@/lib/storageUtils';
 
@@ -24,6 +25,7 @@ export default function Home() {
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [vocabularyRefresh, setVocabularyRefresh] = useState(0);
+  const [confusingWordsRefresh, setConfusingWordsRefresh] = useState(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const handleRecordingComplete = (text: string, duration: number) => {
@@ -409,9 +411,10 @@ export default function Home() {
             )}
           </div>
 
-          {/* Right Column - Vocabulary & History */}
+          {/* Right Column - Confusing Words, Vocabulary & History */}
           <div className="lg:col-span-1">
             <div className="space-y-6 max-h-[calc(100vh-200px)] overflow-y-auto pr-2">
+              <ConfusingWordsPanel refreshTrigger={confusingWordsRefresh} />
               <VocabularyPanel refreshTrigger={vocabularyRefresh} />
               <HistoryPanel refreshTrigger={historyRefresh} />
             </div>

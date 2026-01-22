@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { History, Trash2, Clock, AlertCircle, ChevronRight, X } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { History, Trash2, Clock, AlertCircle, ChevronRight, X, Download, Upload } from 'lucide-react';
 import { format } from 'date-fns';
 import { Recording } from '@/lib/types';
-import { getRecordings, deleteRecording } from '@/lib/storageUtils';
+import { getRecordings, deleteRecording, exportRecordings, importRecordings } from '@/lib/storageUtils';
 import { formatDuration } from '@/lib/audioUtils';
 import ComparisonView from './ComparisonView';
 
@@ -20,6 +20,7 @@ export default function HistoryPanel({
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [selectedRecording, setSelectedRecording] = useState<Recording | null>(null);
   const [showDetail, setShowDetail] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load recordings
   useEffect(() => {
@@ -53,6 +54,31 @@ export default function HistoryPanel({
   const handleCloseDetail = () => {
     setShowDetail(false);
     setSelectedRecording(null);
+  };
+
+  const handleExport = () => {
+    exportRecordings();
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const success = await importRecordings(file);
+      if (success) {
+        loadRecordings();
+        alert('Recordings imported successfully!');
+      } else {
+        alert('Failed to import recordings. Please check the file format.');
+      }
+      // Reset input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
   };
 
   if (showDetail && selectedRecording) {
@@ -129,6 +155,33 @@ export default function HistoryPanel({
           {recordings.length} recording{recordings.length !== 1 ? 's' : ''}
         </div>
       </div>
+
+      {/* Export/Import Buttons */}
+      {recordings.length > 0 && (
+        <div className="flex gap-2 mb-4">
+          <button
+            onClick={handleExport}
+            className="flex-1 flex items-center justify-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export All</span>
+          </button>
+          <button
+            onClick={handleImportClick}
+            className="flex-1 flex items-center justify-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Import</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+        </div>
+      )}
 
       {/* Recordings List */}
       {recordings.length === 0 ? (

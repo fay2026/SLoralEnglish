@@ -86,3 +86,50 @@ export function getStorageSize(): number {
   }
 }
 
+/**
+ * Export all recordings to a JSON file
+ */
+export function exportRecordings(): void {
+  try {
+    const recordings = getRecordings();
+    const dataStr = JSON.stringify(recordings, null, 2);
+    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `sloral-recordings-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error('Error exporting recordings:', error);
+  }
+}
+
+/**
+ * Import recordings from a JSON file
+ */
+export function importRecordings(file: File): Promise<boolean> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const content = e.target?.result as string;
+        const imported = JSON.parse(content) as Recording[];
+        const existing = getRecordings();
+        // Merge without duplicates
+        const merged = [...imported, ...existing].filter((recording, index, self) =>
+          index === self.findIndex(r => r.id === recording.id)
+        );
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        resolve(true);
+      } catch (error) {
+        console.error('Error importing recordings:', error);
+        resolve(false);
+      }
+    };
+    reader.onerror = () => resolve(false);
+    reader.readAsText(file);
+  });
+}

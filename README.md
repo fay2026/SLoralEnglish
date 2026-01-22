@@ -16,6 +16,9 @@ SLoralEnglish is a web application designed to help non-native English speakers 
 - 💡 **Detailed Explanations** - Learn why something is wrong and how to fix it
 - 📚 **Practice History** - Review past recordings and track your progress
 - 💾 **Local Storage** - All data stored securely in your browser (no server database needed)
+- 📥 **Export/Import** - Backup your recordings to JSON files and restore them anytime
+- 📖 **Vocabulary Builder** - Save difficult words and practice them with flashcards
+- 🎯 **Confusing Words Tracker** - Track words you mix up in pronunciation with AI-powered auto-fill for IPA pronunciations and differences
 
 ## 🏗️ Architecture
 
@@ -419,7 +422,16 @@ npm run type-check
 ### localStorage full
 - Clear old recordings from History panel
 - Browser localStorage limit is ~5-10MB
-- Consider adding audio storage toggle
+- **Export your recordings** to free up space - See [BACKUP_GUIDE.md](./BACKUP_GUIDE.md)
+
+## 📚 Documentation
+
+- [BACKUP_GUIDE.md](./BACKUP_GUIDE.md) - How to backup and restore your recordings
+- [CONFUSING_WORDS_GUIDE.md](./CONFUSING_WORDS_GUIDE.md) - Track & practice words you mix up with AI auto-fill
+- [VOCABULARY_FEATURE.md](./VOCABULARY_FEATURE.md) - Using the vocabulary builder
+- [AUDIO_UPLOAD_GUIDE.md](./AUDIO_UPLOAD_GUIDE.md) - Uploading audio files
+- [TROUBLESHOOTING_RECORDING.md](./TROUBLESHOOTING_RECORDING.md) - Fixing recording issues
+- [SWITCH_TO_FREE.md](./SWITCH_TO_FREE.md) - Using free transcription services
 
 ## 📄 License
 

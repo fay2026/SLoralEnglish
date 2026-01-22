@@ -53,3 +53,17 @@ export interface VocabularyItem {
   mastered: boolean;
 }
 
+export interface ConfusingWord {
+  word: string;                    // The word (e.g., "see")
+  pronunciation: string;           // Pronunciation guide (e.g., "/siː/")
+}
+
+export interface ConfusingWordsGroup {
+  id: string;
+  words: ConfusingWord[];          // Array of 2+ confusing words
+  notes: string;                   // User's notes about differences
+  addedDate: string;
+  practiceCount: number;
+  lastPracticed?: string;
+  mastered: boolean;
+}
