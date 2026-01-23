@@ -28,13 +28,34 @@ export default function AudioRecorderWebSpeech({
   const recognizerRef = useRef<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      stopRecording();
-      if (timerRef.current) clearInterval(timerRef.current);
+      mountedRef.current = false;
+      // Cleanup on unmount
+      if (recognizerRef.current) {
+        try {
+          recognizerRef.current.stop();
+        } catch (e) {
+          // Ignore errors if recognizer is already stopped
+        }
+        recognizerRef.current = null;
+      }
+      
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
+        try {
+          streamRef.current.getTracks().forEach(track => track.stop());
+        } catch (e) {
+          // Ignore errors if stream is already stopped
+        }
+        streamRef.current = null;
       }
     };
   }, []);
@@ -91,12 +112,17 @@ export default function AudioRecorderWebSpeech({
   };
 
   const stopRecording = () => {
-    if (recognizerRef.current && isRecording) {
-      recognizerRef.current.stop();
-      recognizerRef.current = null;
+    if (!isRecording) return;
+    
+    try {
+      if (recognizerRef.current) {
+        recognizerRef.current.stop();
+        recognizerRef.current = null;
+      }
       
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       }
       
       if (timerRef.current) {
@@ -106,13 +132,19 @@ export default function AudioRecorderWebSpeech({
 
       setIsRecording(false);
       
-      // Return the final text
-      const fullText = (finalText + ' ' + interimText).trim();
-      if (fullText) {
-        onRecordingComplete(fullText, duration);
-      } else {
-        onError?.('No speech detected. Please try again and speak more clearly.');
+      // Only call callbacks if component is still mounted
+      if (mountedRef.current) {
+        // Return the final text
+        const fullText = (finalText + ' ' + interimText).trim();
+        if (fullText) {
+          onRecordingComplete(fullText, duration);
+        } else {
+          onError?.('No speech detected. Please try again and speak more clearly.');
+        }
       }
+    } catch (error) {
+      console.error('Error stopping recording:', error);
+      setIsRecording(false);
     }
   };
 

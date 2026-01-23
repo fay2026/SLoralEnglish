@@ -67,7 +67,7 @@ export default function VocabularyPanel({ refreshTrigger = 0 }: VocabularyPanelP
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl p-6 border border-gray-100 h-full">
+    <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-200 h-full flex flex-col">
       {/* Header */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-3">
@@ -151,7 +151,7 @@ export default function VocabularyPanel({ refreshTrigger = 0 }: VocabularyPanelP
       )}
 
       {/* Vocabulary List */}
-      <div className="space-y-3 max-h-[350px] overflow-y-auto">
+      <div className="flex-1 space-y-3 overflow-y-auto min-h-0">
         {filteredVocabulary.length === 0 ? (
           <div className="text-center py-12">
             <BookMarked className="w-16 h-16 text-gray-300 mx-auto mb-4" />

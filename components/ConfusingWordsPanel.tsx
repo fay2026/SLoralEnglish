@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { BookOpen, Plus, Trash2, CheckCircle, Circle, BarChart3 } from 'lucide-react';
+import { BookOpen, Plus, Trash2, CheckCircle, Circle, BarChart3, Volume2, Repeat, Turtle, Play } from 'lucide-react';
 import { ConfusingWordsGroup } from '@/lib/types';
 import { 
   getConfusingWordsGroups, 
@@ -9,6 +9,7 @@ import {
   toggleMastered,
   markGroupAsPracticed
 } from '@/lib/confusingWordsUtils';
+import { speakWord, speakWordsSequence, stopSpeaking, initializeVoices, setAccentPreference, getAccentPreference } from '@/lib/textToSpeechUtils';
 import { format } from 'date-fns';
 import AddConfusingWordsModal from './AddConfusingWordsModal';
 
@@ -20,10 +21,20 @@ export default function ConfusingWordsPanel({ refreshTrigger = 0 }: ConfusingWor
   const [groups, setGroups] = useState<ConfusingWordsGroup[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'active' | 'mastered'>('all');
+  const [playingWord, setPlayingWord] = useState<string | null>(null);
+  const [playingGroupId, setPlayingGroupId] = useState<string | null>(null);
+  const [accent, setAccent] = useState<'american' | 'british'>(getAccentPreference());
 
   useEffect(() => {
     loadGroups();
+    initializeVoices(); // Initialize TTS voices
+    setAccent(getAccentPreference()); // Sync accent preference
   }, [refreshTrigger]);
+
+  const handleAccentChange = (newAccent: 'american' | 'british') => {
+    setAccent(newAccent);
+    setAccentPreference(newAccent);
+  };
 
   const loadGroups = () => {
     const data = getConfusingWordsGroups();
@@ -47,6 +58,41 @@ export default function ConfusingWordsPanel({ refreshTrigger = 0 }: ConfusingWor
     loadGroups();
   };
 
+  const handlePlayWord = (word: string, groupId: string, rate: number = 1.0) => {
+    setPlayingWord(word);
+    setPlayingGroupId(groupId);
+    speakWord(word, {
+      rate,
+      onEnd: () => {
+        setPlayingWord(null);
+        setPlayingGroupId(null);
+      },
+      onError: () => {
+        setPlayingWord(null);
+        setPlayingGroupId(null);
+      }
+    });
+  };
+
+  const handlePlayAllWords = (group: ConfusingWordsGroup) => {
+    setPlayingGroupId(group.id);
+    const words = group.words.map(w => w.word);
+    speakWordsSequence(words, {
+      pauseDuration: 800,
+      onWordStart: (word) => setPlayingWord(word),
+      onComplete: () => {
+        setPlayingWord(null);
+        setPlayingGroupId(null);
+      }
+    });
+  };
+
+  const handleStopAudio = () => {
+    stopSpeaking();
+    setPlayingWord(null);
+    setPlayingGroupId(null);
+  };
+
   const filteredGroups = groups.filter(group => {
     if (filter === 'active') return !group.mastered;
     if (filter === 'mastered') return group.mastered;
@@ -60,20 +106,47 @@ export default function ConfusingWordsPanel({ refreshTrigger = 0 }: ConfusingWor
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-200">
+    <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-200 h-full flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center space-x-2">
           <BookOpen className="w-6 h-6 text-orange-600" />
           <h3 className="text-xl font-bold text-gray-800">Confusing Words</h3>
         </div>
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center space-x-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Words</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          {/* Accent Preference */}
+          <div className="flex items-center space-x-2 bg-gray-100 rounded-lg p-1">
+            <button
+              onClick={() => handleAccentChange('american')}
+              className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                accent === 'american'
+                  ? 'bg-white text-orange-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-800'
+              }`}
+              title="American accent"
+            >
+              🇺🇸 US
+            </button>
+            <button
+              onClick={() => handleAccentChange('british')}
+              className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                accent === 'british'
+                  ? 'bg-white text-orange-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-800'
+              }`}
+              title="British accent"
+            >
+              🇬🇧 UK
+            </button>
+          </div>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center space-x-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Words</span>
+          </button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -146,7 +219,7 @@ export default function ConfusingWordsPanel({ refreshTrigger = 0 }: ConfusingWor
           </button>
         </div>
       ) : (
-        <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2">
+        <div className="flex-1 space-y-4 overflow-y-auto pr-2 min-h-0">
           {filteredGroups.map((group) => (
             <div
               key={group.id}
@@ -161,13 +234,35 @@ export default function ConfusingWordsPanel({ refreshTrigger = 0 }: ConfusingWor
                 {group.words.map((word, index) => (
                   <div
                     key={index}
-                    className={`p-3 rounded-lg border-2 ${
+                    className={`p-3 rounded-lg border-2 transition-all ${
                       group.mastered
                         ? 'border-green-300 bg-white'
                         : 'border-orange-300 bg-white'
-                    }`}
+                    } ${playingWord === word.word && playingGroupId === group.id ? 'ring-2 ring-blue-400 shadow-lg' : ''}`}
                   >
-                    <div className="font-bold text-lg text-gray-800 mb-1">{word.word}</div>
+                    <div className="flex items-center justify-between mb-1">
+                      <div 
+                        className="font-bold text-lg text-gray-800 cursor-pointer hover:text-primary-600 transition-colors"
+                        onClick={() => handlePlayWord(word.word, group.id)}
+                        title="Click to hear pronunciation"
+                      >
+                        {word.word}
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handlePlayWord(word.word, group.id);
+                        }}
+                        className={`p-1 rounded-full transition-all ${
+                          playingWord === word.word && playingGroupId === group.id
+                            ? 'bg-blue-500 text-white'
+                            : 'hover:bg-blue-100 text-blue-600'
+                        }`}
+                        title="Play audio"
+                      >
+                        <Volume2 className={`w-4 h-4 ${playingWord === word.word && playingGroupId === group.id ? 'animate-pulse' : ''}`} />
+                      </button>
+                    </div>
                     {word.pronunciation && (
                       <div className="text-sm text-primary-600 font-mono">{word.pronunciation}</div>
                     )}
@@ -181,6 +276,73 @@ export default function ConfusingWordsPanel({ refreshTrigger = 0 }: ConfusingWor
                   <div className="text-sm text-gray-700">{group.notes}</div>
                 </div>
               )}
+
+              {/* Audio Controls */}
+              <div className="flex items-center space-x-2 mb-3 flex-wrap gap-2">
+                <button
+                  onClick={() => handlePlayAllWords(group)}
+                  disabled={playingGroupId === group.id}
+                  className="flex items-center space-x-1 px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Play all words in sequence"
+                >
+                  <Play className="w-3 h-3" />
+                  <span>Play All</span>
+                </button>
+                
+                <button
+                  onClick={() => {
+                    const words = group.words.map(w => w.word);
+                    setPlayingGroupId(group.id);
+                    speakWordsSequence(words, {
+                      pauseDuration: 800,
+                      onWordStart: (word) => setPlayingWord(word),
+                      onComplete: () => {
+                        setPlayingWord(null);
+                        setPlayingGroupId(null);
+                      }
+                    });
+                  }}
+                  disabled={playingGroupId === group.id}
+                  className="flex items-center space-x-1 px-3 py-1.5 bg-purple-500 hover:bg-purple-600 text-white rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Repeat all words"
+                >
+                  <Repeat className="w-3 h-3" />
+                  <span>Repeat</span>
+                </button>
+                
+                <button
+                  onClick={() => {
+                    const words = group.words.map(w => w.word);
+                    setPlayingGroupId(group.id);
+                    speakWordsSequence(words, {
+                      rate: 0.7,
+                      pauseDuration: 1200,
+                      onWordStart: (word) => setPlayingWord(word),
+                      onComplete: () => {
+                        setPlayingWord(null);
+                        setPlayingGroupId(null);
+                      }
+                    });
+                  }}
+                  disabled={playingGroupId === group.id}
+                  className="flex items-center space-x-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Play slowly for better learning"
+                >
+                  <Turtle className="w-3 h-3" />
+                  <span>Slow</span>
+                </button>
+
+                {playingGroupId === group.id && (
+                  <button
+                    onClick={handleStopAudio}
+                    className="flex items-center space-x-1 px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-xs font-medium transition-colors"
+                    title="Stop audio"
+                  >
+                    <span>⏹</span>
+                    <span>Stop</span>
+                  </button>
+                )}
+              </div>
 
               {/* Stats & Actions */}
               <div className="flex items-center justify-between">

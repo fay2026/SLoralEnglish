@@ -83,7 +83,7 @@ export default function HistoryPanel({
 
   if (showDetail && selectedRecording) {
     return (
-      <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-200">
+      <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-200 h-full flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center space-x-3">
@@ -144,7 +144,7 @@ export default function HistoryPanel({
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-200">
+    <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-200 h-full flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center space-x-2">
@@ -193,7 +193,7 @@ export default function HistoryPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-3 max-h-[350px] overflow-y-auto pr-2">
+        <div className="flex-1 space-y-3 overflow-y-auto pr-2 min-h-0">
           {recordings.map((recording) => (
             <div
               key={recording.id}

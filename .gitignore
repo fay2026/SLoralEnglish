@@ -26,9 +26,16 @@ yarn-error.log*
 .env*.local
 .env
 
+# Google Cloud credentials
+google-tts-key.json
+*-key.json
+
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local audio files (copied from Archive/audio on-demand)
+/public/audio/
