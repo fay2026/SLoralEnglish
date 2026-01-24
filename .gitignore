@@ -39,3 +39,4 @@ next-env.d.ts
 
 # Local audio files (copied from Archive/audio on-demand)
 /public/audio/
+Archive/

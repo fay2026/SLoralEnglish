@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { BookMarked, Trash2, Check, X, RefreshCw, GraduationCap } from 'lucide-react';
+import { BookMarked, Trash2, Check, X, RefreshCw, GraduationCap, Plus, Volume2 } from 'lucide-react';
 import Link from 'next/link';
 import { VocabularyItem } from '@/lib/types';
 import { 
@@ -11,7 +11,9 @@ import {
   updatePracticeStatus,
   clearVocabulary 
 } from '@/lib/vocabularyUtils';
+import { speakWord, stopSpeaking, initializeVoices } from '@/lib/textToSpeechUtils';
 import { format } from 'date-fns';
+import AddVocabularyWordModal from './AddVocabularyWordModal';
 
 interface VocabularyPanelProps {
   refreshTrigger?: number;
@@ -20,14 +22,34 @@ interface VocabularyPanelProps {
 export default function VocabularyPanel({ refreshTrigger = 0 }: VocabularyPanelProps) {
   const [vocabulary, setVocabulary] = useState<VocabularyItem[]>([]);
   const [filter, setFilter] = useState<'all' | 'learning' | 'mastered'>('all');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [playingWordId, setPlayingWordId] = useState<string | null>(null);
 
   useEffect(() => {
     loadVocabulary();
+    initializeVoices(); // Initialize TTS voices
   }, [refreshTrigger]);
 
   const loadVocabulary = () => {
     const items = getVocabulary();
     setVocabulary(items);
+  };
+
+  const handlePlayWord = (word: string, id: string) => {
+    setPlayingWordId(id);
+    speakWord(word, {
+      onEnd: () => {
+        setPlayingWordId(null);
+      },
+      onError: () => {
+        setPlayingWordId(null);
+      }
+    });
+  };
+
+  const handleStopAudio = () => {
+    stopSpeaking();
+    setPlayingWordId(null);
   };
 
   const handleDelete = (id: string) => {
@@ -75,14 +97,23 @@ export default function VocabularyPanel({ refreshTrigger = 0 }: VocabularyPanelP
             <BookMarked className="w-6 h-6 text-purple-600" />
             <h2 className="text-xl font-bold text-gray-800">My Vocabulary</h2>
           </div>
-          {vocabulary.length > 0 && (
+          <div className="flex items-center space-x-3">
+            {vocabulary.length > 0 && (
+              <button
+                onClick={handleClearAll}
+                className="text-xs text-gray-500 hover:text-red-600 transition-colors"
+              >
+                Clear All
+              </button>
+            )}
             <button
-              onClick={handleClearAll}
-              className="text-xs text-gray-500 hover:text-red-600 transition-colors"
+              onClick={() => setIsModalOpen(true)}
+              className="flex items-center space-x-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
             >
-              Clear All
+              <Plus className="w-4 h-4" />
+              <span>Add Word</span>
             </button>
-          )}
+          </div>
         </div>
         
         {vocabulary.length > 0 && (
@@ -160,11 +191,19 @@ export default function VocabularyPanel({ refreshTrigger = 0 }: VocabularyPanelP
                 ? 'No vocabulary yet' 
                 : `No ${filter} words`}
             </h3>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-500 mb-4">
               {vocabulary.length === 0
-                ? 'Add words from error analysis to build your vocabulary list!'
+                ? 'Add words from error analysis or manually to build your vocabulary list!'
                 : 'Try a different filter'}
             </p>
+            {vocabulary.length === 0 && (
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
+              >
+                Add Your First Word
+              </button>
+            )}
           </div>
         ) : (
           filteredVocabulary.map((item) => (
@@ -199,20 +238,52 @@ export default function VocabularyPanel({ refreshTrigger = 0 }: VocabularyPanelP
               {/* Word Content */}
               {/* Word Display */}
               <div className="mb-3">
-                <div className="bg-blue-50 rounded-lg p-3 mb-3 border-l-4 border-blue-400">
-                  <h4 className="text-2xl font-bold text-gray-800 mb-2">{item.word}</h4>
+                <div className={`bg-blue-50 rounded-lg p-3 mb-3 border-l-4 border-blue-400 ${
+                  playingWordId === item.id ? 'ring-2 ring-blue-400 shadow-lg' : ''
+                }`}>
+                  <div className="flex items-center justify-between">
+                    <h4 
+                      className="text-2xl font-bold text-gray-800 cursor-pointer hover:text-primary-600 transition-colors"
+                      onClick={() => handlePlayWord(item.word, item.id)}
+                      title="Click to hear pronunciation"
+                    >
+                      {item.word}
+                    </h4>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (playingWordId === item.id) {
+                          handleStopAudio();
+                        } else {
+                          handlePlayWord(item.word, item.id);
+                        }
+                      }}
+                      className={`p-2 rounded-full transition-all ${
+                        playingWordId === item.id
+                          ? 'bg-blue-500 text-white'
+                          : 'hover:bg-blue-100 text-blue-600'
+                      }`}
+                      title={playingWordId === item.id ? 'Stop audio' : 'Play audio'}
+                    >
+                      {playingWordId === item.id ? (
+                        <span className="text-lg">⏹</span>
+                      ) : (
+                        <Volume2 className={`w-5 h-5 ${playingWordId === item.id ? 'animate-pulse' : ''}`} />
+                      )}
+                    </button>
+                  </div>
                 </div>
                 
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <div>
                     <span className="text-xs text-gray-500 font-medium">📝 Your Notes:</span>
-                    <p className="text-sm text-gray-800 font-semibold bg-yellow-50 p-2 rounded border-l-2 border-yellow-400">
+                    <p className="text-sm text-gray-800 font-semibold bg-yellow-50 p-3 rounded border-l-2 border-yellow-400">
                       {item.notes}
                     </p>
                   </div>
                   <div>
                     <span className="text-xs text-gray-500 font-medium">📄 Context:</span>
-                    <p className="text-xs text-gray-700 leading-relaxed bg-gray-50 p-2 rounded italic">
+                    <p className="text-sm text-gray-800 leading-relaxed bg-purple-50 p-3 rounded border-l-2 border-purple-400 italic">
                       {item.contextSentence}
                     </p>
                   </div>
@@ -263,6 +334,13 @@ export default function VocabularyPanel({ refreshTrigger = 0 }: VocabularyPanelP
           ))
         )}
       </div>
+
+      {/* Add Modal */}
+      <AddVocabularyWordModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={loadVocabulary}
+      />
     </div>
   );
 }
