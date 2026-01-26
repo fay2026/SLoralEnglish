@@ -1,9 +1,76 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { spawn } from 'child_process';
+import path from 'path';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
+
+/**
+ * Try local LLM first, fall back to OpenAI if local LLM fails
+ * This saves API costs when possible!
+ */
+async function tryLocalLLM(word: string): Promise<any> {
+  return new Promise((resolve) => {
+    const pythonScript = path.join(process.cwd(), 'lib', 'localLLMUtils.py');
+    
+    // Call Python script to use local LLM
+    const python = spawn('python3', ['-c', `
+import sys
+sys.path.insert(0, '${path.join(process.cwd(), 'lib')}')
+from localLLMUtils import generate_vocabulary_info, is_model_available
+import json
+
+if not is_model_available():
+    print(json.dumps({"available": False}))
+    sys.exit(0)
+
+result = generate_vocabulary_info('${word.replace(/'/g, "\\'")}')
+if result:
+    print(json.dumps({"available": True, **result}))
+else:
+    print(json.dumps({"available": False}))
+`]);
+
+    let output = '';
+    let errorOutput = '';
+
+    python.stdout.on('data', (data) => {
+      output += data.toString();
+    });
+
+    python.stderr.on('data', (data) => {
+      errorOutput += data.toString();
+    });
+
+    python.on('close', (code) => {
+      if (code !== 0 || !output.trim()) {
+        console.log('Local LLM not available, using OpenAI');
+        resolve(null);
+        return;
+      }
+
+      try {
+        const result = JSON.parse(output.trim());
+        if (result.available) {
+          resolve(result);
+        } else {
+          resolve(null);
+        }
+      } catch (e) {
+        console.error('Error parsing local LLM output:', e);
+        resolve(null);
+      }
+    });
+
+    // Timeout after 10 seconds
+    setTimeout(() => {
+      python.kill();
+      resolve(null);
+    }, 10000);
+  });
+}
 
 export async function POST(request: Request) {
   try {
@@ -17,6 +84,25 @@ export async function POST(request: Request) {
     }
 
     const trimmedWord = word.trim();
+    
+    // Try local LLM first
+    console.log(`Attempting local LLM for word: ${trimmedWord}`);
+    const localResult = await tryLocalLLM(trimmedWord);
+    
+    if (localResult) {
+      console.log(`✅ Using local LLM (cost-free!)`);
+      return NextResponse.json({
+        success: true,
+        word: localResult.word,
+        pronunciation: localResult.pronunciation,
+        definition: localResult.definition,
+        example: localResult.example,
+        source: 'local-llm'
+      });
+    }
+
+    // Fallback to OpenAI
+    console.log(`Using OpenAI API for word: ${trimmedWord}`);
     
     const prompt = `You are a helpful English vocabulary assistant for ESL learners.
 
@@ -66,7 +152,8 @@ Keep the definition concise (1-2 sentences) and make the example sentence natura
       word: result.word,
       pronunciation: result.pronunciation,
       definition: result.definition,
-      example: result.example
+      example: result.example,
+      source: 'openai'
     });
 
   } catch (error) {

@@ -1,0 +1,18 @@
+# Python dependencies for local LLM support
+# Install with: pip install -r requirements.txt
+
+# Core dependencies for LLM inference
+transformers>=4.30.0
+torch>=2.0.0
+huggingface_hub>=0.16.0
+
+# Optional but recommended for better performance
+accelerate>=0.20.0
+sentencepiece>=0.1.99
+protobuf>=3.20.0
+
+# For CPU-only installation, use:
+# pip install -r requirements.txt
+
+# For GPU support (CUDA 11.8), use:
+# pip install -r requirements.txt --index-url https://download.pytorch.org/whl/cu118

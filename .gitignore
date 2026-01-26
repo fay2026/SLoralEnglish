@@ -40,3 +40,7 @@ next-env.d.ts
 # Local audio files (copied from Archive/audio on-demand)
 /public/audio/
 Archive/
+
+# Local LLM model files (too large for git)
+models/
+lib/__pycache__/
